@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JSON Formatter · 在线格式化 / 校验 / 压缩</title>
+<meta name="description" content="一个纯前端、零依赖的单文件 JSON 格式化工具：格式化、压缩、校验、键排序、复制与下载。">
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --text: #1f2328;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --accent: #2f6f4e;
+    --accent-soft: #e8f3ee;
+    --danger: #b42318;
+    --danger-soft: #fef3f2;
+    --ok: #067647;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  [data-theme="dark"] {
+    --bg: #0f1216;
+    --panel: #161b22;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --border: #30363d;
+    --accent: #3fb950;
+    --accent-soft: #12261a;
+    --danger: #f85149;
+    --danger-soft: #2d1214;
+    --ok: #3fb950;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+  header h1 {
+    font-size: 16px;
+    font-weight: 650;
+    margin: 0;
+    letter-spacing: .2px;
+  }
+  header .tag {
+    font-size: 11px;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px 8px;
+  }
+  header .spacer { flex: 1; }
+  button {
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 12px;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  button:hover { border-color: var(--accent); }
+  button:active { transform: translateY(1px); }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover { filter: brightness(1.06); }
+  button.ghost { background: transparent; }
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 12px 18px;
+    min-height: 0;
+  }
+  .pane {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .pane-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .pane-head .spacer { flex: 1; }
+  textarea, pre {
+    flex: 1;
+    margin: 0;
+    padding: 14px;
+    border: 0;
+    outline: 0;
+    resize: none;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.55;
+    tab-size: 2;
+    background: transparent;
+    color: var(--text);
+    overflow: auto;
+    white-space: pre;
+    word-wrap: normal;
+  }
+  #output { min-height: 0; }
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    font-size: 12px;
+    border-top: 1px solid var(--border);
+    min-height: 34px;
+  }
+  .status.ok { color: var(--ok); }
+  .status.err { color: var(--danger); background: var(--danger-soft); }
+  .status .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: currentColor; flex: none;
+  }
+  .status .detail { color: var(--muted); margin-left: auto; font-family: var(--mono); }
+  .status.err .detail { color: inherit; }
+  .indent-select {
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 6px;
+  }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 26px;
+    transform: translateX(-50%) translateY(10px);
+    background: var(--text);
+    color: var(--bg);
+    font-size: 12px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s, transform .2s;
+    z-index: 10;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  @media (max-width: 820px) {
+    main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+  }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>JSON Formatter</h1>
+    <span class="tag">纯前端 · 零依赖 · 单文件</span>
+    <span class="spacer"></span>
+    <label>
+      <select id="indent" class="indent-select" title="缩进">
+        <option value="2" selected>2 空格</option>
+        <option value="4">4 空格</option>
+        <option value="\t">Tab</option>
+      </select>
+    </label>
+    <button id="btn-sort" class="ghost" title="按 key 字母序排序">键排序</button>
+    <button id="btn-minify" class="ghost">压缩</button>
+    <button id="btn-format" class="primary">格式化 <kbd>Ctrl+Enter</kbd></button>
+    <button id="btn-theme" class="ghost" title="切换主题">🌓</button>
+  </header>
+
+  <main>
+    <section class="pane">
+      <div class="pane-head">
+        <span>输入</span>
+        <span class="spacer"></span>
+        <button id="btn-sample" class="ghost">示例</button>
+        <button id="btn-clear" class="ghost">清空</button>
+      </div>
+      <textarea id="input" spellcheck="false" autocapitalize="off" placeholder='粘贴 JSON，例如：{"hello":"world"}'></textarea>
+      <div id="status" class="status"><span class="dot"></span><span id="status-text">等待输入…</span><span id="status-detail" class="detail"></span></div>
+    </section>
+
+    <section class="pane">
+      <div class="pane-head">
+        <span>输出</span>
+        <span class="spacer"></span>
+        <button id="btn-copy" class="ghost">复制</button>
+        <button id="btn-download" class="ghost">下载 .json</button>
+      </div>
+      <pre id="output"></pre>
+      <div class="status"><span class="dot" style="background:var(--muted)"></span><span id="stats">—</span></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var input = $("input"), output = $("output");
+  var statusEl = $("status"), statusText = $("status-text"), statusDetail = $("status-detail");
+  var stats = $("stats"), toastEl = $("toast");
+  var lastGood = "";
+  var timer = null;
+
+  function detectErrorPosition(message) {
+    var m = message.match(/position\s+(\d+)/i);
+    return m ? Number(m[1]) : -1;
+  }
+
+  function lineColAt(text, pos) {
+    var line = 1, col = 1;
+    var limit = Math.max(0, Math.min(pos, text.length));
+    for (var i = 0; i < limit; i++) {
+      if (text[i] === "\n") { line++; col = 1; } else { col++; }
+    }
+    return { line: line, col: col };
+  }
+
+  function setStatus(kind, text, detail) {
+    statusEl.className = "status" + (kind ? " " + kind : "");
+    statusText.textContent = text;
+    statusDetail.textContent = detail || "";
+  }
+
+  function setStats(text) {
+    stats.textContent = text;
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function syntaxHighlight(json) {
+    // 先把合法的 JSON 字符串整体高亮，避免逐字符状态机出错
+    var safe = escapeHtml(json);
+    return safe.replace(/("(?:\\u[a-fA-F0-9]{4}|\\[^u]|[^\\"])*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?/g, function (m) {
+      var cls = "num";
+      if (/^"/.test(m)) {
+        cls = /:$/.test(m) ? "key" : "str";
+      } else if (/true|false/.test(m)) {
+        cls = "bool";
+      } else if (/null/.test(m)) {
+        cls = "null";
+      }
+      if (cls === "key") {
+        return m.replace(/:$/, "") + '<span class="cn">:</span>';
+      }
+      return '<span class="' + cls + '">' + m + "</span>";
+    });
+  }
+
+  function parse(text) {
+    try {
+      return { ok: true, value: JSON.parse(text) };
+    } catch (err) {
+      var msg = String(err && err.message || err);
+      var pos = detectErrorPosition(msg);
+      var where = pos >= 0 ? lineColAt(text, pos) : null;
+      return { ok: false, message: msg, position: pos, line: where && where.line, col: where && where.col };
+    }
+  }
+
+  function render(text, pretty) {
+    var r = parse(text);
+    if (!r.ok) {
+      var detail = r.line ? "错误在 行 " + r.line + " 列 " + r.col : (r.position >= 0 ? "位置 " + r.position : "");
+      setStatus("err", "JSON 无效：" + r.message, detail);
+      setStats("—");
+      output.textContent = lastGood;
+      return;
+    }
+    var indent = $("indent").value;
+    var sortKeys = $("btn-sort").dataset.on === "1";
+    var obj = sortKeys ? deepSort(r.value) : r.value;
+    var out = pretty ? JSON.stringify(obj, null, indent === "\\t" ? "\t" : Number(indent)) : JSON.stringify(obj);
+    output.innerHTML = syntaxHighlight(out);
+    lastGood = out;
+    setStatus("ok", "JSON 有效", "");
+    var bytes = new Blob([out]).size;
+    setStats(pretty ? "已格式化 · " + bytes + " 字节" : "已压缩 · " + bytes + " 字节");
+  }
+
+  function deepSort(v) {
+    if (Array.isArray(v)) return v.map(deepSort);
+    if (v && typeof v === "object") {
+      var out = {};
+      Object.keys(v).sort().forEach(function (k) { out[k] = deepSort(v[k]); });
+      return out;
+    }
+    return v;
+  }
+
+  function scheduleValidate() {
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      var t = input.value.trim();
+      if (!t) {
+        setStatus("", "等待输入…", "");
+        setStats("—");
+        output.textContent = "";
+        lastGood = "";
+        return;
+      }
+      render(t, false);
+    }, 250);
+  }
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { toastEl.classList.remove("show"); }, 1400);
+  }
+
+  input.addEventListener("input", scheduleValidate);
+
+  $("btn-format").addEventListener("click", function () {
+    var t = input.value.trim();
+    if (!t) { toast("先粘贴 JSON"); return; }
+    render(t, true);
+  });
+
+  $("btn-minify").addEventListener("click", function () {
+    var t = input.value.trim();
+    if (!t) { toast("先粘贴 JSON"); return; }
+    render(t, false);
+  });
+
+  $("btn-sort").addEventListener("click", function () {
+    var on = this.dataset.on === "1";
+    this.dataset.on = on ? "0" : "1";
+    this.style.background = on ? "" : "var(--accent-soft)";
+    var t = input.value.trim();
+    if (t) render(t, true);
+  });
+
+  $("btn-clear").addEventListener("click", function () {
+    input.value = "";
+    output.textContent = "";
+    lastGood = "";
+    setStatus("", "等待输入…", "");
+    setStats("—");
+    input.focus();
+  });
+
+  $("btn-sample").addEventListener("click", function () {
+    input.value = JSON.stringify({
+      project: "json-formatter",
+      version: "1.0.0",
+      features: ["format", "minify", "validate", "sort-keys"],
+      author: "wagggg",
+      open_source: true
+    }, null, 2);
+    render(input.value, true);
+  });
+
+  $("btn-copy").addEventListener("click", function () {
+    var text = output.textContent;
+    if (!text) { toast("没有可复制的内容"); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast("已复制"); }, function () { fallbackCopy(text); });
+    } else {
+      fallbackCopy(text);
+    }
+  });
+
+  function fallbackCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); toast("已复制"); } catch (e) { toast("复制失败，请手动选择"); }
+    document.body.removeChild(ta);
+  }
+
+  $("btn-download").addEventListener("click", function () {
+    var text = output.textContent;
+    if (!text) { toast("没有可下载的内容"); return; }
+    var blob = new Blob([text], { type: "application/json;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "formatted.json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+
+  $("btn-theme").addEventListener("click", function () {
+    var root = document.documentElement;
+    var dark = root.getAttribute("data-theme") === "dark";
+    root.setAttribute("data-theme", dark ? "light" : "dark");
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      $("btn-format").click();
+    }
+  });
+
+  // 跟随系统主题
+  if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+    document.documentElement.setAttribute("data-theme", "dark");
+  }
+
+  // 高亮样式
+  var style = document.createElement("style");
+  style.textContent = [
+    "#output .key{color:#0550ae}",
+    "#output .str{color:#0a7d33}",
+    "#output .num{color:#b35c00}",
+    "#output .bool{color:#8250df}",
+    "#output .null{color:#cf222e}",
+    "#output .cn{color:#6b7280}",
+    "[data-theme=dark] #output .key{color:#79c0ff}",
+    "[data-theme=dark] #output .str{color:#7ee787}",
+    "[data-theme=dark] #output .num{color:#ffa657}",
+    "[data-theme=dark] #output .bool{color:#d2a8ff}",
+    "[data-theme=dark] #output .null{color:#ff7b72}",
+    "kbd{font-family:var(--mono);font-size:10px;border:1px solid var(--border);border-radius:4px;padding:1px 4px;margin-left:4px;opacity:.75}"
+  ].join("\n");
+  document.head.appendChild(style);
+})();
+</script>
+</body>
+</html>
